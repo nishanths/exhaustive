@@ -26,9 +26,9 @@ The documentation is also available on pkg.go.dev.
 
 # Usage
 
-The exhaustive command runs the static analysis on the specified
-packages of Go source code. The command can be installed using
-'go install'.
+The exhaustive command runs the exhaustive static analysis on the
+specified packages and reports diagnostics.
+The command can be installed using 'go install'.
 
 	go install github.com/nishanths/exhaustive/cmd/exhaustive@latest
 

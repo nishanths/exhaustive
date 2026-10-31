@@ -1,11 +1,11 @@
-# no errors and no diagnostics
+# successful run, no diagnostics reported
 
 cd $WORK/example.com
 exhaustive example.com/quux
 stdout -count=1 ^$
 stderr -count=1 ^$
 
-# diagnostics
+# successful run, diagnostics reported
 
 ! exhaustive example.com/foo
 stderr -count=2 ^.
@@ -59,6 +59,7 @@ stderr -count=1 'exhaustive: no packages matched$'
 
 # note: parts of the txtar contents below were copied from
 # passes/enumerated/testdata/*/depchain.
+
 -- example.com/go.mod --
 module example.com
 go 1.26.0

@@ -1,4 +1,5 @@
 # help flags
+
 exhaustive -h
 stdout -count=1 '^usage: exhaustive \[-B\] \[-casenil\] \[-d\] .+'
 stdout -count=1 '^                  .*\[-check string\] .+'
@@ -20,28 +21,38 @@ stdout -count=1 '^[[:space:]]+-d[[:space:]]+Including a default case in a switch
 stderr ^$
 
 # undefined flag
+
 ! exhaustive -xx
 stdout ^$
 stderr -count=5 ^.
 stderr -count=1 '^flag provided but not defined: -xx\r?\n'
 stderr -count=1 '^usage: exhaustive \[-B\] \[-casenil\] \[-d\] .+'
-stderr -count=1 '^                  .*\[-check string\] .+'
-stderr -count=1 '^                  .*\[-typeonly regexp\] \[packages\]\r?\n'
 stderr -count=1 '^       exhaustive -h \| -help\r?\n'
 
-# -check flag
+# flag -check
+
 cd $WORK/example.com
 ! exhaustive -check='' example.com/foo
-stderr -count=1 ^.
-stderr -count=1 '^exhaustive: invalid value for -check: empty string$'
+stderr -count=5 ^.
+stderr -count=1 '^invalid value "" for flag -check: empty string$'
+stderr -count=1 '^usage: exhaustive \[-B\] \[-casenil\] \[-d\] .+'
+stderr -count=1 '^       exhaustive -h \| -help\r?\n'
 
 ! exhaustive -check='switch,xyz' example.com/foo
-stderr -count=1 ^.
-stderr -count=1 '^exhaustive: invalid value for -check: unknown element "xyz"$'
+stderr -count=5 ^.
+stderr -count=1 '^invalid value "switch,xyz" for flag -check: unknown element "xyz"$'
+stderr -count=1 '^usage: exhaustive \[-B\] \[-casenil\] \[-d\] .+'
+stderr -count=1 '^       exhaustive -h \| -help\r?\n'
 
 ! exhaustive -check='switch, typeswitch' example.com/foo
-stderr -count=1 ^.
-stderr -count=1 '^exhaustive: invalid value for -check: unknown element " typeswitch"$'
+stderr -count=5 ^.
+stderr -count=1 '^invalid value "switch, typeswitch" for flag -check: unknown element " typeswitch"$'
+stderr -count=1 '^usage: exhaustive \[-B\] \[-casenil\] \[-d\] .+'
+stderr -count=1 '^       exhaustive -h \| -help\r?\n'
+
+exhaustive -check='switch,typeswitch,mapliteral' example.com/foo
+stdout ^$
+stderr ^$
 
 -- example.com/go.mod --
 module example.com

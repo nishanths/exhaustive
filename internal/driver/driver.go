@@ -43,7 +43,7 @@ func ParseFlags(progname, synopsis string, desc []byte, as ...*analysis.Analyzer
 	if err != nil {
 		// Note: The usage message would have already been printed by
 		// package flag.
-		os.Exit(2)
+		os.Exit(1)
 	}
 	if help {
 		printFlagUsage(os.Stdout, synopsis)
@@ -108,7 +108,7 @@ func Run(args []string, loadMode packages.LoadMode, as ...*analysis.Analyzer) (e
 		}
 	}
 	// Note: These exit status values match those used by
-	// analysis/singlechecker.
+	// package x/tools/go/analysis/singlechecker.
 	if errors > 0 {
 		exitAtLeast(1)
 	}

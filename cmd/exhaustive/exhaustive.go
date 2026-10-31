@@ -1,3 +1,24 @@
+// The exhaustive command runs the [exhaustive] static analysis on the
+// specified packages and reports diagnostics.
+//
+// The synopsis of the command is:
+//
+//	exhaustive [-B] [-casenil] [-d] [-defrequire] [-e] [-g] [-i] [-p]
+//	           [-check string] [-constignore regexp] [-typeignore regexp]
+//	           [-typeonly regexp] [packages]
+//	exhaustive -h | -help
+//
+// For a description of the flags, see file 'description.txt' in
+// the package or see 'exhaustive -h'.
+// For more information about specifying packages, see 'go help packages'.
+//
+// The exhaustive command exits with one of the following values:
+//
+//	0    Ran successfully, no diagnostics were reported.
+//	1    An error occurred.
+//	3    Ran successfully, diagnostics were reported.
+//
+// [exhaustive]: https://pkg.go.dev/github.com/nishanths/exhaustive/passes/exhaustive
 package main
 
 import (
@@ -34,7 +55,8 @@ func main() {
 	if err := editRequires(); err != nil {
 		log.Fatal(err)
 	}
-	os.Exit(driver.Run(fs.Args(), packages.LoadAllSyntax, exhaustive.Analyzer))
+	exitStatus := driver.Run(fs.Args(), packages.LoadAllSyntax, exhaustive.Analyzer)
+	os.Exit(exitStatus)
 }
 
 func editRequires() error {

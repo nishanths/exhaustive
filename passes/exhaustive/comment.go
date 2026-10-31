@@ -60,11 +60,16 @@ func nodeComments(c inspector.Cursor, fset *token.FileSet, groups []*ast.Comment
 	} else {
 		afterLine = fset.Position(c.Parent().Node().Pos()).Line
 	}
-	idx := sort.Search(len(groups), func(i int) bool { return fset.Position(groups[i].Pos()).Line > afterLine })
+
+	idx := sort.Search(len(groups), func(i int) bool {
+		return fset.Position(groups[i].Pos()).Line > afterLine
+	})
 	groups = groups[idx:]
 
 	// The comment group must end before the target node.
-	idx = sort.Search(len(groups), func(i int) bool { return groups[i].End() > c.Node().Pos() })
+	idx = sort.Search(len(groups), func(i int) bool {
+		return groups[i].End() > c.Node().Pos()
+	})
 	groups = groups[:idx]
 
 	// The comment group must end either on the line
@@ -73,7 +78,9 @@ func nodeComments(c inspector.Cursor, fset *token.FileSet, groups []*ast.Comment
 	// In other words, there must be no empty lines between
 	// the comment group and the target node.
 	cLine := fset.Position(c.Node().Pos()).Line
-	idx = sort.Search(len(groups), func(i int) bool { return fset.Position(groups[i].End()).Line >= cLine-1 })
+	idx = sort.Search(len(groups), func(i int) bool {
+		return fset.Position(groups[i].End()).Line >= cLine-1
+	})
 	groups = groups[idx:]
 
 	return groups

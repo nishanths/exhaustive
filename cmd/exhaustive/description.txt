@@ -1,5 +1,7 @@
 The exhaustive command runs the exhaustive static analysis on the
-specified packages of Go source code.
+specified packages and reports diagnostics.
+
+For more information about specifying packages, see 'go help packages'.
 
 The flags are:
 

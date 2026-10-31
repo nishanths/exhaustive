@@ -37,15 +37,15 @@ func TestAnalyzer(t *testing.T) {
 		// include test cases for both expression switch
 		// statements and map literals.
 		//
-		run(t, func() { fCheck = "switch,mapliteral" }, "test/analysis/exprswitch/general")
-		run(t, func() { fCheck = "switch,mapliteral" }, "test/analysis/exprswitch/directive")
-		run(t, func() { fCheck = "switch,mapliteral"; fCheckEnforceOnly = true }, "test/analysis/exprswitch/directive/enforce")
-		run(t, func() { fCheck = "switch"; fDefaultEx = true }, "test/analysis/exprswitch/def")
-		run(t, func() { fCheck = "switch"; fRequireDefaultCase = true }, "test/analysis/exprswitch/defrequire")
-		run(t, func() { fCheck = "switch" }, "test/analysis/exprswitch/defrequire/directive1")
-		run(t, func() { fCheck = "switch,mapliteral"; fCheckGenerated = true }, "test/analysis/exprswitch/generated")
+		run(t, func() { fCheck = fromElements(exprswitch, mapliteral) }, "test/analysis/exprswitch/general")
+		run(t, func() { fCheck = fromElements(exprswitch, mapliteral) }, "test/analysis/exprswitch/directive")
+		run(t, func() { fCheck = fromElements(exprswitch, mapliteral); fCheckEnforceOnly = true }, "test/analysis/exprswitch/directive/enforce")
+		run(t, func() { fCheck = fromElements(exprswitch); fDefaultEx = true }, "test/analysis/exprswitch/def")
+		run(t, func() { fCheck = fromElements(exprswitch); fRequireDefaultCase = true }, "test/analysis/exprswitch/defrequire")
+		run(t, func() { fCheck = fromElements(exprswitch) }, "test/analysis/exprswitch/defrequire/directive1")
+		run(t, func() { fCheck = fromElements(exprswitch, mapliteral); fCheckGenerated = true }, "test/analysis/exprswitch/generated")
 		run(t, func() {
-			fCheck = "switch,mapliteral"
+			fCheck = fromElements(exprswitch, mapliteral)
 			fExcludeType = repeatFlag[*regexp.Regexp]{values: []*regexp.Regexp{
 				regexp.MustCompile("t1"),
 				regexp.MustCompile("^test/analysis/exprswitch/pattern\\.P3$"), // no effect: not package-level declaration
@@ -59,7 +59,7 @@ func TestAnalyzer(t *testing.T) {
 			}}
 		}, "test/analysis/exprswitch/pattern")
 		run(t, func() {
-			fCheck = "switch,mapliteral"
+			fCheck = fromElements(exprswitch, mapliteral)
 			fIncludeType = repeatFlag[*regexp.Regexp]{values: []*regexp.Regexp{
 				regexp.MustCompile("t1"),
 				regexp.MustCompile("^test/analysis/exprswitch/pattern/includetype\\.P3$"), // no effect: not package-level declaration
@@ -77,31 +77,31 @@ func TestAnalyzer(t *testing.T) {
 			}}
 
 		}, "test/analysis/exprswitch/pattern/includetype")
-		run(t, func() { fCheck = "switch" }, "test/analysis/exprswitch/unsupported")
+		run(t, func() { fCheck = fromElements(exprswitch) }, "test/analysis/exprswitch/unsupported")
 
 		if !testing.Short() {
-			run(t, func() { fCheck = "switch" }, "test/analysis/exprswitch/gostd")
+			run(t, func() { fCheck = fromElements(exprswitch) }, "test/analysis/exprswitch/gostd")
 		}
 	})
 
 	t.Run("mapliteral", func(t *testing.T) {
-		run(t, func() { fCheck = "mapliteral"; fCheckEnforceOnly = true }, "test/analysis/mapliteral/commentassoc")
+		run(t, func() { fCheck = fromElements(mapliteral); fCheckEnforceOnly = true }, "test/analysis/mapliteral/commentassoc")
 	})
 
 	t.Run("typeswitch", func(t *testing.T) {
-		run(t, func() { fCheck = "typeswitch" },
+		run(t, func() { fCheck = fromElements(typeswitch) },
 			"test/analysis/typeswitch/general",
 			"test/analysis/typeswitch/general/embedded",
 			"test/analysis/typeswitch/general/alias",
 			"test/analysis/typeswitch/general/impossible",
 			"test/analysis/typeswitch/general/generic")
-		run(t, func() { fCheck = "typeswitch" }, "test/analysis/typeswitch/general/caseinterface")
-		run(t, func() { fCheck = "typeswitch" }, "test/analysis/typeswitch/directive")
-		run(t, func() { fCheck = "typeswitch"; fCheckEnforceOnly = true }, "test/analysis/typeswitch/directive/enforce")
-		run(t, func() { fCheck = "typeswitch"; fRequireNilCase = true }, "test/analysis/typeswitch/casenil")
-		run(t, func() { fCheck = "typeswitch"; fDefaultEx = true }, "test/analysis/typeswitch/def")
+		run(t, func() { fCheck = fromElements(typeswitch) }, "test/analysis/typeswitch/general/caseinterface")
+		run(t, func() { fCheck = fromElements(typeswitch) }, "test/analysis/typeswitch/directive")
+		run(t, func() { fCheck = fromElements(typeswitch); fCheckEnforceOnly = true }, "test/analysis/typeswitch/directive/enforce")
+		run(t, func() { fCheck = fromElements(typeswitch); fRequireNilCase = true }, "test/analysis/typeswitch/casenil")
+		run(t, func() { fCheck = fromElements(typeswitch); fDefaultEx = true }, "test/analysis/typeswitch/def")
 		run(t, func() {
-			fCheck = "typeswitch"
+			fCheck = fromElements(typeswitch)
 			fExcludeType = repeatFlag[*regexp.Regexp]{values: []*regexp.Regexp{
 				regexp.MustCompile("^test/analysis/typeswitch/pattern\\.i$"),
 				regexp.MustCompile("^test/analysis/typeswitch/pattern\\.j$"), // no effect: not package-level declaration
@@ -110,16 +110,16 @@ func TestAnalyzer(t *testing.T) {
 		}, "test/analysis/typeswitch/pattern")
 
 		if !testing.Short() {
-			run(t, func() { fCheck = "typeswitch" }, "test/analysis/typeswitch/gostd")
+			run(t, func() { fCheck = fromElements(typeswitch) }, "test/analysis/typeswitch/gostd")
 		}
 	})
 
 	t.Run("doc", func(t *testing.T) {
 		if !testing.Short() {
-			run(t, func() { fCheck = "switch" }, "test/analysis/packagedoc/exprswitch/...")
-			run(t, func() { fCheck = "typeswitch" }, "test/analysis/packagedoc/typeswitch")
-			run(t, func() { fCheck = "typeswitch"; fDefaultEx = true }, "test/analysis/packagedoc/typeswitch/ineffectual")
-			run(t, func() { fCheck = "switch,typeswitch" }, "test/analysis/readmedoc/...")
+			run(t, func() { fCheck = fromElements(exprswitch) }, "test/analysis/packagedoc/exprswitch/...")
+			run(t, func() { fCheck = fromElements(typeswitch) }, "test/analysis/packagedoc/typeswitch")
+			run(t, func() { fCheck = fromElements(typeswitch); fDefaultEx = true }, "test/analysis/packagedoc/typeswitch/ineffectual")
+			run(t, func() { fCheck = fromElements(exprswitch, typeswitch) }, "test/analysis/readmedoc/...")
 		}
 	})
 }
@@ -157,14 +157,16 @@ func TestRealPackages(t *testing.T) {
 		}
 	}
 
-	run(t, func() { fCheck = "switch,mapliteral,typeswitch" }, "net")
+	c := fromElements(exprswitch, mapliteral, typeswitch)
+
+	run(t, func() { fCheck = c }, "net")
 
 	if !testing.Short() {
 		// Note: This could specify the name "std" instead of
 		// specifying individual package names, but in low memory
 		// environments where tests might run the analysis will
 		// commonly run out of memory for the former.
-		run(t, func() { fCheck = "switch,mapliteral,typeswitch" },
+		run(t, func() { fCheck = c },
 			"fmt",
 			"go/...",
 			"html/template",
