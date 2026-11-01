@@ -1,14 +1,20 @@
 package exhaustive
 
 import (
+	"cmp"
 	"errors"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"testing"
+
+	"github.com/nishanths/exhaustive/internal/passes/finder"
+	"github.com/nishanths/exhaustive/passes/enumerated"
 
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/analysistest"
 	"golang.org/x/tools/go/analysis/checker"
+	"golang.org/x/tools/go/analysis/passes/inspect"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -170,5 +176,99 @@ func TestRealPackages(t *testing.T) {
 			"runtime/...",
 			"sync/...",
 			"unsafe")
+	}
+}
+
+func TestParseSyntaxElements(t *testing.T) {
+	type testcase struct {
+		input string
+		want  []syntaxElement
+		err   string
+	}
+
+	testcases := []testcase{
+		{"switch", []syntaxElement{exprswitch}, ""},
+		{"mapliteral", []syntaxElement{mapliteral}, ""},
+		{"typeswitch", []syntaxElement{typeswitch}, ""},
+		{"switch,mapliteral", []syntaxElement{exprswitch, mapliteral}, ""},
+		{"mapliteral,typeswitch", []syntaxElement{mapliteral, typeswitch}, ""},
+		{"switch,typeswitch,mapliteral", []syntaxElement{exprswitch, typeswitch, mapliteral}, ""},
+		{"typeswitch,mapliteral,switch", []syntaxElement{typeswitch, mapliteral, exprswitch}, ""},
+		{"typeswitch,switch,typeswitch,mapliteral", []syntaxElement{typeswitch, exprswitch, mapliteral}, ""},
+
+		{"", nil, "empty string"},
+		{"  ", nil, "unknown element \"  \""},
+		{",", nil, "unknown element \"\""},
+		{" ,,", nil, "unknown element \" \""},
+		{"switch,", nil, "unknown element \"\""},
+		{"mapliteral,,switch", nil, "unknown element \"\""},
+		{"switch, mapliteral", nil, "unknown element \" mapliteral\""},
+		{"switch,mapliteral ", nil, "unknown element \"mapliteral \""},
+		{" switch,mapliteral", nil, "unknown element \" switch\""},
+		{"xyz", nil, "unknown element \"xyz\""},
+		{"switch,xyz", nil, "unknown element \"xyz\""},
+		{"xyz,switch", nil, "unknown element \"xyz\""},
+		{"typeswitch,xyz,mapliteral,", nil, "unknown element \"xyz\""},
+	}
+
+	for _, tt := range testcases {
+		t.Run(tt.input, func(t *testing.T) {
+			got, err := parseSyntaxElements(tt.input)
+			switch {
+			case err == nil && tt.err != "":
+				t.Errorf("got nil error, want %q", tt.err)
+			case err != nil && tt.err == "":
+				t.Errorf("got error %q, want nil", err)
+			case err != nil && err.Error() != tt.err:
+				t.Errorf("got error %q, want %q", err, tt.err)
+			case !slices.Equal(got, tt.want):
+				t.Errorf("got: %v, want: %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRequires(t *testing.T) {
+	type testcase struct {
+		check string
+		want  []*analysis.Analyzer
+		err   string
+	}
+
+	testcases := []testcase{
+		{"", nil, "invalid value for checkflag: empty string"},
+		{"switch,xyz", nil, "invalid value for checkflag: unknown element \"xyz\""},
+		{"switch", []*analysis.Analyzer{inspect.Analyzer, enumerated.Analyzer}, ""},
+		{"mapliteral", []*analysis.Analyzer{inspect.Analyzer, enumerated.Analyzer}, ""},
+		{"typeswitch", []*analysis.Analyzer{inspect.Analyzer, finder.Analyzer}, ""},
+		{"switch,mapliteral", []*analysis.Analyzer{inspect.Analyzer, enumerated.Analyzer}, ""},
+		{"switch,typeswitch", []*analysis.Analyzer{inspect.Analyzer, enumerated.Analyzer, finder.Analyzer}, ""},
+		{"typeswitch,mapliteral", []*analysis.Analyzer{inspect.Analyzer, enumerated.Analyzer, finder.Analyzer}, ""},
+		{"switch,typeswitch,mapliteral", []*analysis.Analyzer{inspect.Analyzer, enumerated.Analyzer, finder.Analyzer}, ""},
+	}
+
+	// order for stable comparison in tests.
+	order := map[*analysis.Analyzer]int{
+		inspect.Analyzer:    0,
+		enumerated.Analyzer: 1,
+		finder.Analyzer:     2,
+	}
+	byOrder := func(a, b *analysis.Analyzer) int { return cmp.Compare(order[a], order[b]) }
+
+	for _, tt := range testcases {
+		t.Run(tt.check, func(t *testing.T) {
+			got, err := Requires(tt.check)
+			slices.SortFunc(got, byOrder)
+			switch {
+			case err == nil && tt.err != "":
+				t.Errorf("got nil error, want %q", tt.err)
+			case err != nil && tt.err == "":
+				t.Errorf("got error %q, want nil", err)
+			case err != nil && err.Error() != tt.err:
+				t.Errorf("got error %q, want %q", err, tt.err)
+			case !slices.Equal(got, tt.want):
+				t.Errorf("got: %v, want: %v", got, tt.want)
+			}
+		})
 	}
 }
