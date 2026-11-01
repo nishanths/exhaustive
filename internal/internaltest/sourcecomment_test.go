@@ -1,4 +1,4 @@
-// This file contains tests for code snippets presented in source
+// This file contains tests for code snippets present in source
 // code comments in package exhaustive, etc.
 
 package internaltest

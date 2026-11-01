@@ -164,7 +164,7 @@ func checkTypeSwitch(pass *analysis.Pass, sw *ast.TypeSwitchStmt, comments []*as
 	case *ast.AssignStmt:
 		swExpr = ast.Unparen(n.Rhs[0]).(*ast.TypeAssertExpr).X
 	default:
-		pass.Reportf(sw.Assign.Pos(), "unsupported type switch syntax (%T)", n) // impossible as of go1.27
+		pass.Reportf(sw.Assign.Pos(), "unsupported type switch syntax (node type %T)", n) // impossible as of go1.27
 		return
 	}
 
@@ -181,7 +181,7 @@ func checkTypeSwitch(pass *analysis.Pass, sw *ast.TypeSwitchStmt, comments []*as
 		// not a type parameter".
 		//
 		// Thus this branch is impossible as of go1.27.
-		skip("unsupported expression in type switch guard")
+		skip("unsupported switch expression type")
 		return
 	}
 
@@ -197,7 +197,7 @@ func checkTypeSwitch(pass *analysis.Pass, sw *ast.TypeSwitchStmt, comments []*as
 		// interface are not checked for missing cases.
 		// Note that all types implement the empty interface.
 		if swInterface.Empty() {
-			skip("unsupported: interface type of switch expression is the empty interface")
+			skip("unsupported switch expression type: empty interface")
 			return false
 		}
 		// Special case: Type switches of the error built-in interface
@@ -281,7 +281,7 @@ func checkTypeSwitchCases(pass *analysis.Pass, sw *ast.TypeSwitchStmt, swInterfa
 		m := make(map[implementer][]tp, len(need))
 		for t := range need {
 			for _, tt := range ch.identical[tp{t.named.Obj(), t.pointer}] {
-				if !canAccessObject(pass.Pkg, tt.typename) {
+				if !canAccessTypeName(pass.Pkg, tt.typename) {
 					continue
 				}
 				m[t] = append(m[t], tt)
@@ -305,15 +305,10 @@ func checkTypeSwitchIneff(pass *analysis.Pass, sw *ast.TypeSwitchStmt) {
 		expr      ast.Expr
 	}
 
-	reported := make(map[ast.Expr]bool) // case expressions of types reported as ineffectual
-
 	// Go spec: "A type parameter or a generic type may be
 	// used as a type in a case. If upon instantiation that
 	// type turns out to duplicate another entry in the
 	// switch, the first matching case is chosen."
-	//
-	// Go spec: "The 'fallthrough' statement is not permitted
-	// in a type switch."
 	//
 	// If the interface type C is a type constraint for a type parameter,
 	// the actual type of C depends upon the type argument
@@ -367,8 +362,9 @@ func checkTypeSwitchIneff(pass *analysis.Pass, sw *ast.TypeSwitchStmt) {
 		return types.Implements(currentCaseType, e.intf)
 	}
 
-	var earlierIntfs []intfcase // interface types in earlier cases
-	var currentIntfs []intfcase // interface types in current case
+	var earlierIntfs []intfcase            // interface types in earlier cases
+	var currentIntfs []intfcase            // interface types in current case
+	ineffectual := make(map[ast.Expr]bool) // case expressions corresponding to ineffectual types
 
 	for _, cc := range sw.Body.List {
 		currentIntfs = currentIntfs[:0]
@@ -382,27 +378,29 @@ func checkTypeSwitchIneff(pass *analysis.Pass, sw *ast.TypeSwitchStmt) {
 				currentIntfs = append(currentIntfs, intfcase{i, typeParam, caseExpr})
 			}
 			for _, e := range earlierIntfs {
-				// Assuming that the notation "Y -> X" means that type Y
-				// in a case is ineffectual due to type X in an earlier case,
-				// note that the !reported[e.expr] check below
-				// prevents reporting a diagnostic for "C -> B"
-				// in the following scenario.
-				//
-				//    B -> A; and
-				//    C -> A; and
-				//    C -> B
-				//
-				// The aim is to avoid confusing diagnostic messages
-				// that refer to types that are already ineffectual.
-				if ineffectualOrder(e, caseType) && !reported[e.expr] {
-					var message string
-					if testingDiagnosticShort {
-						message = "ineffectual: %s -> %s"
-					} else {
-						message = "order of cases makes it impossible to match type %s in the case (due to type %s in earlier case)"
+				if ineffectualOrder(e, caseType) {
+					ineffectual[caseExpr] = true
+					// Assuming that the notation "Y -> X" means that type Y
+					// in a case is ineffectual due to type X in an earlier case,
+					// note that the !ineffectual[e.expr] check below
+					// prevents reporting a diagnostic for "C -> B"
+					// in the following scenario.
+					//
+					//    B -> A; and
+					//    C -> A; and
+					//    C -> B
+					//
+					// The aim is to avoid confusing diagnostic messages
+					// that refer to types that are already ineffectual.
+					if !ineffectual[e.expr] {
+						var message string
+						if testingDiagnosticShort {
+							message = "ineffectual: %s -> %s"
+						} else {
+							message = "order of cases makes it impossible to match type %s in the case (due to type %s in earlier case)"
+						}
+						pass.Reportf(caseExpr.Pos(), message, formatExpr(caseExpr), formatExpr(e.expr))
 					}
-					pass.Reportf(caseExpr.Pos(), message, formatExpr(caseExpr), formatExpr(e.expr))
-					reported[caseExpr] = true
 				}
 			}
 		}
@@ -471,7 +469,7 @@ func aliasDenotesDefinedType(a *types.Alias, maxpointer int) (success bool, defi
 // that implement the given interface type.
 //
 // If the defined type is a generic type, note that the
-// "implements" relationship can have meaning only for an
+// "implements" relationship is meaningful only for an
 // instantiated generic type.
 // computeImplements currently does not support generic types.
 //
@@ -515,16 +513,16 @@ func computeImplements(ch *typeSwitchState, r *finder.Result, intf *types.Interf
 		if n.TypeParams() != nil {
 			return // generic types are not supported
 		}
-		var n2 types.Type
+		var n1 types.Type
 		if pointer {
-			n2 = types.NewPointer(n)
+			n1 = types.NewPointer(n)
 		} else {
-			n2 = n
+			n1 = n
 		}
 		// Note: types.Implements is documented to have
 		// unspecified behavior if its V argument (the
 		// first argument) is an uninstantiated generic type.
-		if !types.Implements(n2, intf) {
+		if !types.Implements(n1, intf) {
 			return
 		}
 		add(implementer{n, pointer})
@@ -547,7 +545,7 @@ func computeImplements(ch *typeSwitchState, r *finder.Result, intf *types.Interf
 	// neither directly nor indirectly via another alias, and
 	// irrespective of pointer indirections."
 	//
-	// Examples
+	// Examples:
 	//
 	//   type S int   // S and *S: valid receiver types
 	//   type U *S    // U: invalid receiver type (U is a pointer type)
@@ -557,7 +555,7 @@ func computeImplements(ch *typeSwitchState, r *finder.Result, intf *types.Interf
 	//   type B = *A  // B: invalid receiver type (B is a 2x-pointer to a defined type)
 	//
 	// See also: Go spec section 'Method sets'.
-
+	//
 	// Given the above descriptions from the Go spec and
 	// given the current restrictions for the input interface
 	// argument (method set only, non-empty) to this
@@ -702,7 +700,7 @@ func isEnumeratedType(enums enumerated.Result, t types.Type) (*types.Named, []*t
 func needValues(currpkg *types.Package, cs []*types.Const, opts *options) map[string][]*types.Const {
 	ret := make(map[string][]*types.Const, len(cs)) // usually one name per value
 	for _, c := range cs {
-		if !canAccessObject(currpkg, c) {
+		if !canAccessConst(currpkg, c) {
 			continue
 		}
 		if isPkgLevel(c) && matchAny(opts.excludeConstPatterns, fullname(c)) {
@@ -720,7 +718,7 @@ func needTypes(currpkg *types.Package, swInterface *types.Interface, ch *typeSwi
 	ret := make(map[implementer]struct{})
 	for t := range ch.impl[swInterface] {
 		for _, tt := range ch.identical[tp{t.named.Obj(), t.pointer}] {
-			if !canAccessObject(currpkg, tt.typename) {
+			if !canAccessTypeName(currpkg, tt.typename) {
 				continue
 			}
 			ret[t] = struct{}{}
@@ -1012,27 +1010,24 @@ func fullname(obj types.Object) string {
 	return b.String()
 }
 
-func canAccessObject(current *types.Package, obj types.Object) bool {
-	other := obj.Pkg()
-	if other == nil {
+func canAccessConst(currpkg *types.Package, obj *types.Const) bool {
+	if obj.Pkg() == nil {
 		return true // object in universe scope
 	}
-	if other == current {
+	if obj.Pkg() == currpkg {
 		return true // same package
 	}
-	// Go spec section 'Exported identifiers': "An identifier
-	// may be exported to permit access to it from another
-	// package. An identifier is exported if both:
-	// * the first character of the identifier's name is a
-	// Unicode uppercase letter (Unicode character category
-	// Lu); and
-	// * the identifier is declared in the package block or
-	// it is a field name or method name."
-	//
-	// Note: The "field name or method name" part of
-	// the quoted spec is not handled here. However that part
-	// is not applicable to current callers.
-	return obj.Exported() && isPkgLevel(obj)
+	return ast.IsExported(obj.Name()) && isPkgLevel(obj)
+}
+
+func canAccessTypeName(currpkg *types.Package, obj *types.TypeName) bool {
+	if obj.Pkg() == nil {
+		return true // object in universe scope
+	}
+	if obj.Pkg() == currpkg {
+		return true // same package
+	}
+	return ast.IsExported(obj.Name()) && isPkgLevel(obj)
 }
 
 func isPkgLevel(obj types.Object) bool {

@@ -1,5 +1,5 @@
-// The exhaustive command runs the [exhaustive] static analysis on the
-// specified packages and reports diagnostics.
+// The exhaustive command runs the [exhaustive] static analysis on the specified
+// packages and reports diagnostics.
 //
 // The synopsis of the command is:
 //

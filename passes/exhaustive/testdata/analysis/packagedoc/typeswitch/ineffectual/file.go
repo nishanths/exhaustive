@@ -13,7 +13,7 @@ func count(file *ast.File) {
 		case *ast.FuncDecl: // want "^ineffectual: \\*ast.FuncDecl -> ast.Decl$"
 			funcs += 1
 		default:
-			// do not care about other types
+			// do not care about other nodes
 		}
 	}
 	/* ... */

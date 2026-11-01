@@ -12,9 +12,9 @@ statements and checks that the switch statements are exhaustive.
 
 # Documentation
 
-The analysis is documented in Go package comments. See the Go
-files named doc.go under the 'passes' directory. The documentation
-can be read using the 'go doc' command. For example:
+The analysis is documented in package comments.
+The documentation can be read using the 'go doc' command.
+For example:
 
 	go doc github.com/nishanths/exhaustive/passes/exhaustive
 
@@ -24,10 +24,12 @@ The documentation is also available on pkg.go.dev.
 
 <https://pkg.go.dev/github.com/nishanths/exhaustive/passes/exhaustive>
 
+<https://pkg.go.dev/github.com/nishanths/exhaustive/cmd/exhaustive>
+
 # Usage
 
-The exhaustive command runs the exhaustive static analysis on the
-specified packages and reports diagnostics.
+The exhaustive command runs the exhaustive static analysis on the specified
+packages and reports diagnostics.
 The command can be installed using 'go install'.
 
 	go install github.com/nishanths/exhaustive/cmd/exhaustive@latest
@@ -43,8 +45,8 @@ exhaustive -h | -help
 
 The packages in the module can also be imported and used from external analysis
 driver programs. See <https://golang.org/x/tools/go/analysis> for details. The
-analysis driver program may want to make available to users the flag sets
-defined by both the enumerated analyzer and the exhaustive analyzer.
+analysis driver program may want to make available to users the flag sets of
+both the enumerated analyzer and the exhaustive analyzer.
 
 # Examples
 

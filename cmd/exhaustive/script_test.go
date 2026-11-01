@@ -15,10 +15,11 @@ import (
 var cmdPath = flag.String("cmd", "exhaustive-scripttest", "path to executable to use in script tests")
 
 // Note: The executable expected by TestScript can be created by
-// running one of the following commands in the package directory.
+// running one of the following 'go build' commands in the
+// package directory.
 //
 //	go build -o exhaustive-scripttest
-//	go build -o exhaustive-scripttest.exe  # Windows
+//	go build -o exhaustive-scripttest.exe  (Windows)
 func TestScript(t *testing.T) {
 	ctx := t.Context()
 

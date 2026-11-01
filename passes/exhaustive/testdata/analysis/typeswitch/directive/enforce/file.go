@@ -36,7 +36,7 @@ func e1() {
 	}
 
 	//exhaustive:enforce
-	switch x.(type) { // want "^enforce directive present and type switch not checked: unsupported: interface type of switch expression is the empty interface$"
+	switch x.(type) { // want "^enforce directive present and type switch not checked: unsupported switch expression type: empty interface$"
 	}
 }
 

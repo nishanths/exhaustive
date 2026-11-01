@@ -3,35 +3,38 @@
 //
 // # Enumerated types
 //
-// A [defined type] is allowed to be an enumerated type if it
-// satisfies the following conditions. The underlying type of the
-// defined type must be either a numeric or string type. The type
-// definition must not specify type parameters. A predeclared type
-// cannot directly be an enumerated type.
+// A type T is permitted to be an enumerated type if all of the
+// following conditions are true.
 //
-// These examples show allowed and disallowed enumerated types:
+//   - T is a [defined type].
+//   - The underlying type of T is either a numeric or string type.
+//   - The type definition does not specify type parameters.
+//   - T is not a predeclared type.
 //
-//	type T0 int         // T0: allowed
-//	type T1 int32       // T1: allowed
-//	type T2 rune        // T2: allowed
-//	type T3 string      // T3: allowed
-//	type T4 T0          // T4: allowed
-//	type T5 T4          // T5: allowed
+// These examples show types that permitted and not permitted
+// to be enumerated types:
 //
-//	type Q0 []int       // Q0: disallowed: underlying type []int is not a numeric or string type
-//	type S0[E any] int  // S0: disallowed: type definition specifies type parameters
-//	int32               // int32: disallowed: predeclared type
-//	rune                // rune: disallowed: predeclared type
+//	type T0 int         // T0: permitted
+//	type T1 int32       // T1: permitted
+//	type T2 rune        // T2: permitted
+//	type T3 string      // T3: permitted
+//	type T4 T0          // T4: permitted
+//	type T5 T4          // T5: permitted
 //
-// Each enumerated type must have at least one enumerated constant
-// of the type, otherwise the type is disregarded by the analysis.
+//	type Q0 []int       // Q0: not permitted (underlying type []int is not a numeric or string type)
+//	type S0[E any] int  // S0: not permitted (type definition specifies type parameters)
+//	int                 // int: not permitted (int is a predeclared type)
+//
+// An enumerated type must have at least one enumerated constant
+// of its type. Otherwise, the type is disregarded by the analysis.
 //
 // # Enumerated constants
 //
-// Declared constants whose type is an allowed enumerated type
-// form enumerated constants of the type. An enumerated type and
-// the constants of the type must be declared in the same [block] to
-// be considered by the analysis. Constants with blank identifier
+// A declared constant whose type is a permitted enumerated type
+// forms an enumerated constant of the type.
+// An enumerated type and the constants of the type must be
+// declared in the same [block] to be considered by the analysis.
+// Constants declared using the blank identifier ("_") for their
 // names are disregarded.
 //
 // In the following example, the type T0 is an enumerated type. The
@@ -46,10 +49,12 @@
 //	)
 //
 // The enumerated constants of a given enumerated type may be
-// declared across multiple [ConstDecl] productions. The value in
-// the constant declaration may be any expression permitted by
-// the language. Multiple enumerated constants of a given
-// enumerated type may have the same value.
+// declared across multiple [ConstDecl] productions.
+// The value in the constant declaration may be specified using
+// any constant expression permitted by the language (literal,
+// iota, identifier denoting a constant, etc.).
+// Multiple enumerated constants of a given enumerated type may
+// have the same value.
 //
 // # Value sets
 //
@@ -69,16 +74,23 @@
 // The flags are described below.
 //
 // -B:
-// Disregard enumerated constants that are declared using
-// bitwise operators (& | ^ &^ << >>) in their values.
+// Disregard an enumerated constant if its value expression
+// uses bitwise operators (& | ^ &^ << >>) or contains identifiers
+// denoting constants that do so.
 //
 // -i:
-// Only consider enumerated constants that are declared
-// using iota in their values.
+// Consider an enumerated constant only if its value expression
+// uses the predeclared identifier iota or contains identifiers
+// denoting constants that do so.
 //
 // -p:
-// Only consider enumerated types and enumerated constants
-// that are declared at top level.
+// Consider enumerated types and enumerated constants that are
+// declared at top level only.
+//
+// # Bugs
+//
+// The behavior of flags -B and -i is not specified if the value
+// expression contains calls to functions (e.g. len, cap, max).
 //
 // [block]: https://golang.org/ref/spec#Blocks
 // [ConstDecl]: https://golang.org/ref/spec#Constant_declarations

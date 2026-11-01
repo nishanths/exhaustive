@@ -116,7 +116,7 @@ func TestAnalyzer(t *testing.T) {
 
 	t.Run("doc", func(t *testing.T) {
 		if !testing.Short() {
-			run(t, func() { fCheck = fromElements(exprswitch) }, "test/analysis/packagedoc/exprswitch/...")
+			run(t, func() { fCheck = fromElements(exprswitch, mapliteral) }, "test/analysis/packagedoc/exprswitch/...")
 			run(t, func() { fCheck = fromElements(typeswitch) }, "test/analysis/packagedoc/typeswitch")
 			run(t, func() { fCheck = fromElements(typeswitch); fDefaultEx = true }, "test/analysis/packagedoc/typeswitch/ineffectual")
 			run(t, func() { fCheck = fromElements(exprswitch, typeswitch) }, "test/analysis/readmedoc/...")

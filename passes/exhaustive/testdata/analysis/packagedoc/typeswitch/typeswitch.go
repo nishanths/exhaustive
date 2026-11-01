@@ -2,6 +2,8 @@ package foo
 
 import "go/types"
 
+// main example
+
 func f3(t types.Type) bool {
 	switch t.(type) { // want "^missing cases in type switch: \\*types.Basic, \\*types.TypeParam$"
 	case *types.Array,
@@ -22,7 +24,10 @@ func f3(t types.Type) bool {
 	}
 }
 
+// alias
+
 type I interface{ f6example() }
+
 type T struct{}
 
 func (*T) f6example() {}

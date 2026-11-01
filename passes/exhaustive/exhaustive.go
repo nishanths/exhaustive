@@ -16,7 +16,7 @@ import (
 	"golang.org/x/tools/go/ast/inspector"
 )
 
-// controls whether reported diagnostics use short messages
+// Controls whether reported diagnostics use short messages
 // to simplify regexp matching in tests;
 // must be set in tests only.
 var testingDiagnosticShort = false

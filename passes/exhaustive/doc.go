@@ -10,17 +10,16 @@
 //
 // # Expression switches
 //
-// Given an [expression switch] in which the type of the switch
-// expression is an [enumerated type] T, the analysis considers
-// the expression switch to be exhaustive if every value in the
-// [value set] of T is listed in the cases.
-// If the expression switch and the declaration of T (and its
-// constants) are in different packages, then it is sufficient
-// that the values corresponding to exported constants are listed
-// in the cases.
+// Given an expression switch in which the switch expression type
+// is an [enumerated type], the analysis considers the expression
+// switch to be exhaustive if every value in the enumerated
+// type's [value set] is equal to at least one constant expression
+// listed in the cases.
 //
-// A given case expression must be a constant to satisfy a
-// corresponding value in the value set of T.
+// If the expression switch and the declaration of the enumerated
+// type (and its constants) are in different packages, then it is
+// sufficient that values corresponding to the exported constants
+// are listed in the cases.
 //
 // The following expression switch is not exhaustive.
 //
@@ -56,25 +55,25 @@
 //
 // # Type switches
 //
-// Given a [type switch] in a package p, the "knowable type set" of
+// Given a type switch in a package p, the "knowable type set" of
 // the type switch is the set of non-interface types T or *T that
-// implements the interface type I of the switch expression,
-// where T is a type declared at top level in package p or its
-// (recursively) imported dependencies. If the type switch and
-// the type declaration of T are in different packages, then the
-// types T and *T are included in the knowable type set only if T
-// is exported.
+// implement the interface type I of the switch expression, where
+// T is a type declared at top level in package p or its
+// (recursively) imported dependencies.
+// If the type switch and the type declaration of T are in
+// different packages, then the types T and *T are included in
+// the knowable type set only if T is exported.
 //
 // The analysis considers a type switch to be exhaustive if
 //
-//   - every type in its knowable type set is listed in the cases; and
-//
+//   - every type in its knowable type set is [identical] to at
+//     least one type listed in the cases; and
 //   - none of the types listed in the cases are ineffectual.
-//     (See the "Ineffectual cases" section for details.)
 //
-// If an interface type S, but not a type parameter, is listed in
-// a case, it is equivalent to listing in the cases each
-// (non-interface) type in the knowable type set that implements S.
+// If an interface type S (but not a type parameter) is listed in
+// a case, it is equivalent to listing in the case each type in
+// the knowable type set that implements S.
+// For information on ineffectual cases, see the section below.
 //
 // The following type switch is not exhaustive.
 //
@@ -106,10 +105,6 @@
 //
 //	missing cases in type switch: *types.Basic, *types.TypeParam
 //
-// The analysis does not support generic types that implement an
-// interface. Diagnostics do not mention these types as missing in
-// the cases of a type switch.
-//
 // As special cases, if the interface type of the switch
 // expression is either the empty interface or
 // the error built-in interface, the analysis does not evaluate
@@ -123,9 +118,9 @@
 //
 // # Ineffectual cases
 //
-// The type switch analysis requires that none of the types
-// listed in the cases are ineffectual. To illustrate, consider
-// the following type switch.
+// As noted earlier, the type switch analysis requires that
+// none of the types listed in the cases are ineffectual. To
+// illustrate, consider the following type switch.
 //
 //	import "go/ast"
 //
@@ -140,7 +135,7 @@
 //			case *ast.FuncDecl:
 //				funcs += 1
 //			default:
-//				// do not care about other types
+//				// do not care about other nodes
 //			}
 //		}
 //		/* ... */
@@ -162,13 +157,6 @@
 //
 //	order of cases makes it impossible to match type *ast.FuncDecl in the case (due to type ast.Decl in earlier case)
 //
-// The analysis detects ineffectual cases in limited scenarios.
-// The analysis does not handle scenarios where the type listed
-// in a case is the type constraint interface for a type
-// parameter.
-// The analysis does not check for issues that are already
-// reported as errors by 'go build'.
-//
 // # Flags
 //
 // The exhaustive analysis supports the following flags.
@@ -182,29 +170,27 @@
 // Type switches must include a nil case to be exhaustive.
 //
 // -check string:
-// Analyze the specified elements.  The argument is a
-// comma-separated list of one or more of the following
-// element names: switch, typeswitch, mapliteral.  The
-// default argument is "switch".  The analysis checks
-// that the specified elements are exhaustive.
+// Analyze the specified elements. The argument is a comma-separated
+// list of one or more of the following element names: switch,
+// typeswitch, mapliteral. The default argument is "switch". The
+// analysis checks that the specified elements are exhaustive.
 //
-//	switch        analyze expression switch statements
-//	typeswitch    analyze type switch statements
-//	mapliteral    analyze composite literals of underlying type map (or pointer to)
+//	switch        Analyze expression switch statements.
+//	typeswitch    Analyze type switch statements.
+//	mapliteral    Analyze composite literals of underlying type map (or pointer to).
 //
 // -constignore regexp:
-// Constant names matched by the regexp pattern do not
-// have to be listed in the cases of an expression switch.
-// The flag may be repeated to specify multiple regexp
-// patterns.
+// Constant names matched by the regexp pattern do not have to be
+// listed in the cases of an expression switch. The flag may be
+// repeated to specify multiple regexp patterns.
 //
 // -d:
-// Including a default case in a switch statement satisfies
-// all missing cases.
+// Including a default case in a switch statement satisfies all
+// missing cases.
 //
 // -defrequire:
-// Check that analyzed expression switches always include
-// a default case.
+// Check that analyzed expression switches always include a
+// default case.
 //
 // -e:
 // Analyze a switch statement only if it has an
@@ -214,18 +200,16 @@
 // Analyze switch statements in generated files.
 //
 // -typeignore regexp:
-// Do not analyze a switch statement if the type name (if
-// there is one) of the switch expression is matched by
-// the regexp pattern.  The flag may be repeated to specify
-// multiple regexp patterns.
+// Do not analyze a switch statement if the type name (if there is
+// one) of the switch expression is matched by the regexp pattern.
+// The flag may be repeated to specify multiple regexp patterns.
 //
 // -typeonly regexp:
-// Analyze a switch statement only if the type name (if
-// there is one) of the switch expression is matched by
-// the regexp pattern.  The flag may be repeated to specify
-// multiple regexp patterns.  If a type name is matched
-// by both a -typeonly regexp and a -typeignore regexp,
-// the -typeonly match wins.
+// Analyze a switch statement only if the type name (if there is
+// one) of the switch expression is matched by the regexp pattern.
+// The flag may be repeated to specify multiple regexp patterns. If
+// a type name is matched by both a -typeonly regexp and a
+// -typeignore regexp, the -typeonly match wins.
 //
 // The regexp arguments to the flags must be in Go package regexp syntax.
 //
@@ -267,7 +251,7 @@
 // The directive must be present in the comment group immediately
 // before the target switch statement, and there must be no nodes or
 // empty lines between the comment group and the switch statement.
-// For a map literal, similar requirements apply. For a map literal,
+// For a map literal, similar requirements apply, but
 // the directive must be present in the comments of the nearest
 // ancestor *ast.AssignStmt node, *ast.ValueSpec node, or
 // *ast.GenDecl node. See the source code for exact details.
@@ -275,9 +259,9 @@
 // In general, the following comment directive placements should
 // work as expected.
 //
-//	func f(v V) {
+//	func f(t T) {
 //		//exhaustive:ignore
-//		switch v {
+//		switch t {
 //		case X0:
 //		case X1:
 //		}
@@ -289,9 +273,21 @@
 //		X1: true,
 //	}
 //
+// # Bugs
+//
+// The type switch analysis does not support generic types that implement an
+// interface. Specifically: these types are not included in the
+// knowable type set of a type switch, and diagnostics do not
+// mention these types as missing in the cases of a type switch.
+//
+// The type switch analysis detects ineffectual cases in limited scenarios.
+// Specifically: the analysis does not handle scenarios where
+// the type used in an earlier case is a type parameter,
+// and the analysis does not check for issues that 'go build'
+// is known to report as errors.
+//
 // [package enumerated]: https://pkg.go.dev/github.com/nishanths/exhaustive/passes/enumerated
-// [expression switch]: https://golang.org/ref/spec#Expression_switches
-// [type switch]: https://golang.org/ref/spec#Type_switches
 // [enumerated type]: https://pkg.go.dev/github.com/nishanths/exhaustive/passes/enumerated
 // [value set]: https://pkg.go.dev/github.com/nishanths/exhaustive/passes/enumerated#hdr-Value_sets
+// [identical]: https://golang.org/ref/spec#Type_identity
 package exhaustive

@@ -14,7 +14,7 @@ import (
 	"golang.org/x/tools/go/ast/inspector"
 )
 
-// controls whether additional facts are exported;
+// Controls whether additional facts are exported;
 // must be set in tests only.
 var testingExtraFacts = false
 
@@ -28,9 +28,9 @@ var Analyzer = &analysis.Analyzer{
 }
 
 func init() {
-	Analyzer.Flags.BoolVar(&fNoBitwise, "B", fNoBitwise, "disregard enumerated constants declared using bitwise operators")
-	Analyzer.Flags.BoolVar(&fIota, "i", fIota, "only consider enumerated constants declared using iota")
-	Analyzer.Flags.BoolVar(&fPkgLevel, "p", fPkgLevel, "only consider enumerated types and constants declared at top level")
+	Analyzer.Flags.BoolVar(&fNoBitwise, "B", fNoBitwise, "disregard an enumerated constant if its value uses bitwise operators")
+	Analyzer.Flags.BoolVar(&fIota, "i", fIota, "consider an enumerated constant only if its value uses iota")
+	Analyzer.Flags.BoolVar(&fPkgLevel, "p", fPkgLevel, "consider enumerated types and enumerated constants declared at top level only")
 }
 
 var (
@@ -87,8 +87,6 @@ var bitwiseOps = map[token.Token]struct{}{
 
 func find(pass *analysis.Pass, opts *options) {
 	in := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector)
-	var cs []*types.Const
-	constValues := make(map[*types.Const]ast.Expr) // value expressions for all const declarations
 
 	if testingExtraFacts {
 		in.Preorder([]ast.Node{(*ast.GenDecl)(nil)}, func(n ast.Node) {
@@ -109,6 +107,9 @@ func find(pass *analysis.Pass, opts *options) {
 			}
 		})
 	}
+
+	var cs []*types.Const
+	constValues := make(map[*types.Const]ast.Expr) // value expressions for all declared constants
 
 	in.Preorder([]ast.Node{(*ast.GenDecl)(nil)}, func(n ast.Node) {
 		decl := n.(*ast.GenDecl)
@@ -133,7 +134,7 @@ func find(pass *analysis.Pass, opts *options) {
 
 			for i := 0; i < len(spec.Names); i++ {
 				obj := pass.TypesInfo.Defs[spec.Names[i]]
-				c, ok := permittedEnumeratedConstant(obj, pass.TypesInfo)
+				c, ok := permittedEnumeratedConstant(obj)
 				if !ok {
 					continue
 				}
@@ -161,8 +162,8 @@ func find(pass *analysis.Pass, opts *options) {
 	// Note that the logic in this function implies that each
 	// enumerated type in m has at least one enumerated
 	// constant.
-	// The implementation matches the behavior documented in
-	// the package comment.
+	// The implementation matches the description in the
+	// package comment.
 	//
 	m := make(map[*types.Named][]*types.Const)
 	for _, c := range cs {
@@ -220,7 +221,7 @@ func permittedEnumeratedType(t types.Type) (*types.Named, bool) {
 	return n, true
 }
 
-func permittedEnumeratedConstant(obj types.Object, info *types.Info) (*types.Const, bool) {
+func permittedEnumeratedConstant(obj types.Object) (*types.Const, bool) {
 	c, ok := obj.(*types.Const)
 	if !ok {
 		return nil, false
@@ -265,7 +266,7 @@ func isBlankIdentifier(obj types.Object) bool {
 var universeIota = types.Universe.Lookup("iota")
 
 func constExprUsesIota(pass *analysis.Pass, expr ast.Expr, exprs map[*types.Const]ast.Expr) bool {
-	checkobj := func(obj types.Object) bool {
+	checkIdentifier := func(obj types.Object) bool {
 		if obj.Pkg() == pass.Pkg {
 			c, ok := obj.(*types.Const)
 			if !ok {
@@ -284,7 +285,7 @@ func constExprUsesIota(pass *analysis.Pass, expr ast.Expr, exprs map[*types.Cons
 	for n := range ast.Preorder(expr) {
 		switch n := n.(type) {
 		case *ast.Ident:
-			if obj := pass.TypesInfo.Uses[n]; obj != nil && (obj == universeIota || checkobj(obj)) {
+			if obj := pass.TypesInfo.Uses[n]; obj != nil && (obj == universeIota || checkIdentifier(obj)) {
 				return true
 			}
 		}
@@ -293,7 +294,7 @@ func constExprUsesIota(pass *analysis.Pass, expr ast.Expr, exprs map[*types.Cons
 }
 
 func constExprUsesOp(pass *analysis.Pass, ops map[token.Token]struct{}, expr ast.Expr, exprs map[*types.Const]ast.Expr) bool {
-	checkobj := func(obj types.Object) bool {
+	checkIdentifier := func(obj types.Object) bool {
 		if obj.Pkg() == pass.Pkg {
 			c, ok := obj.(*types.Const)
 			if !ok {
@@ -320,7 +321,7 @@ func constExprUsesOp(pass *analysis.Pass, ops map[token.Token]struct{}, expr ast
 				return true
 			}
 		case *ast.Ident:
-			if obj := pass.TypesInfo.Uses[n]; obj != nil && checkobj(obj) {
+			if obj := pass.TypesInfo.Uses[n]; obj != nil && checkIdentifier(obj) {
 				return true
 			}
 		}
