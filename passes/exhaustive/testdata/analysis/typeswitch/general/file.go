@@ -303,6 +303,42 @@ func f9() {
 	}
 }
 
+func f10() {
+	// default case
+
+	var x interface{ m() }
+
+	switch x.(type) { // want "^missing cases in type switch: t, \\*t, \\*u$"
+	default:
+	}
+
+	switch x.(type) {
+	case t:
+	case *t:
+	case *u:
+	default:
+	}
+
+	switch x.(type) {
+	default:
+	case t:
+	case *t:
+	case *u:
+	}
+
+	switch x.(type) { // want "^missing cases in type switch: \\*t$"
+	case *u:
+	case t:
+	default:
+	}
+
+	switch x.(type) { // want "^missing cases in type switch: \\*t$"
+	case *u:
+	default:
+	case t:
+	}
+}
+
 func e1() {
 	// the empty interface
 

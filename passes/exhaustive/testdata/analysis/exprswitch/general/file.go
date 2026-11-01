@@ -164,11 +164,27 @@ func f7() {
 	default:
 	}
 
+	switch t {
+	default:
+	case X0:
+	case X1:
+	case X2:
+	case X3:
+	case X4:
+	}
+
 	switch t { // want "^missing cases in expression switch: X0, X3$"
 	case X1:
 	case X2:
 	case X4:
 	default:
+	}
+
+	switch t { // want "^missing cases in expression switch: X0, X3$"
+	case X1:
+	default:
+	case X2:
+	case X4:
 	}
 
 	switch t { // want "^missing cases in expression switch: X0, X1, X2, X3, X4$"

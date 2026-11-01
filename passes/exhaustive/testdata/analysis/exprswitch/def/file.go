@@ -30,6 +30,11 @@ func f1() {
 	default:
 	}
 
+	switch t {
+	default:
+	case x1:
+	}
+
 	switch t { // want "^missing cases in expression switch: x0, x1$"
 	}
 

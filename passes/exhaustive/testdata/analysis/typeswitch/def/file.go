@@ -1,9 +1,11 @@
 package def
 
 type t struct{}
-func (t)  m()
+
+func (t) m()
 
 type u struct{}
+
 func (*u) m()
 
 func f1() {
@@ -22,6 +24,13 @@ func f1() {
 	default:
 	}
 
+	switch x.(type) {
+	default:
+	case t:
+	case *t:
+	case *u:
+	}
+
 	switch x.(type) { // want "^missing cases in type switch: t, \\*t, \\*u$"
 	}
 
@@ -36,5 +45,10 @@ func f1() {
 	switch x.(type) {
 	case t:
 	default:
+	}
+
+	switch x.(type) {
+	default:
+	case t:
 	}
 }

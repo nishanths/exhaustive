@@ -56,6 +56,24 @@ func f0() {
 	case *u: // want "^ineffectual: \\*u -> m$"
 	}
 
+	// same as above but with default case:
+	switch x.(type) {
+	case m:
+	case t: // want "^ineffectual: t -> m$"
+	case *t: // want "^ineffectual: \\*t -> m$"
+	case *u: // want "^ineffectual: \\*u -> m$"
+	default:
+	}
+
+	// same as above but with default case not as the last case:
+	switch x.(type) {
+	case m:
+	case t: // want "^ineffectual: t -> m$"
+	default:
+	case *t: // want "^ineffectual: \\*t -> m$"
+	case *u: // want "^ineffectual: \\*u -> m$"
+	}
+
 	switch x.(type) {
 	case t:
 	case *t:
