@@ -75,13 +75,13 @@
 //
 // -B:
 // Disregard an enumerated constant if its value expression
-// uses bitwise operators (& | ^ &^ << >>) or contains identifiers
-// denoting constants that do so.
+// uses bitwise operators (& | ^ &^ << >>) or (recursively) contains
+// identifiers denoting constants that do so.
 //
 // -i:
 // Consider an enumerated constant only if its value expression
-// uses the predeclared identifier iota or contains identifiers
-// denoting constants that do so.
+// uses the predeclared identifier iota or (recursively) contains
+// identifiers denoting constants that do so.
 //
 // -p:
 // Consider enumerated types and enumerated constants that are

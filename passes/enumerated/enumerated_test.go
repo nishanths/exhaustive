@@ -28,8 +28,8 @@ func TestAnalyzer(t *testing.T) {
 
 	run(t, func() {}, "test/analysis/enum/typ")
 	run(t, func() {}, "test/analysis/enum/scope", "test/analysis/enum/scope/sub")
-	run(t, func() { fIota = true }, "test/analysis/enum/iotavalue")
-	run(t, func() { fNoBitwise = true }, "test/analysis/enum/nobitwise")
+	run(t, func() { fIota = true }, "test/analysis/enum/iotavalue", "test/analysis/enum/iotavalue/sub")
+	run(t, func() { fNoBitwise = true }, "test/analysis/enum/nobitwise", "test/analysis/enum/nobitwise/sub")
 	run(t, func() { fIota = true; fNoBitwise = true }, "test/analysis/enum/iotavalue_nobitwise")
 	run(t, func() { fPkgLevel = true }, "test/analysis/enum/pkglevel")
 	run(t, func() {}, "test/analysis/depchain/...")

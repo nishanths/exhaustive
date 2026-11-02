@@ -24,7 +24,7 @@ var Analyzer = &analysis.Analyzer{
 	Run:        run,
 	Requires:   []*analysis.Analyzer{inspect.Analyzer},
 	ResultType: reflect.TypeFor[Result](),
-	FactTypes:  []analysis.Fact{new(isEnumeratedFact)},
+	FactTypes:  []analysis.Fact{new(isEnumeratedFact), new(constantValueFact)},
 }
 
 func init() {
@@ -108,8 +108,8 @@ func find(pass *analysis.Pass, opts *options) {
 		})
 	}
 
-	var cs []*types.Const
-	constValues := make(map[*types.Const]ast.Expr) // value expressions for all declared constants
+	valueExprs := make(map[*types.Const]ast.Expr) // value expressions for all declared constants
+	var enumeratedConsts []*types.Const
 
 	in.Preorder([]ast.Node{(*ast.GenDecl)(nil)}, func(n ast.Node) {
 		decl := n.(*ast.GenDecl)
@@ -134,6 +134,8 @@ func find(pass *analysis.Pass, opts *options) {
 
 			for i := 0; i < len(spec.Names); i++ {
 				obj := pass.TypesInfo.Defs[spec.Names[i]]
+				valueExprs[obj.(*types.Const)] = values[i]
+
 				c, ok := permittedEnumeratedConstant(obj)
 				if !ok {
 					continue
@@ -141,22 +143,28 @@ func find(pass *analysis.Pass, opts *options) {
 				if opts.requirePkgLevel && !isPkgLevel(c) {
 					continue
 				}
-				constValues[c] = values[i]
-				cs = append(cs, c)
+				enumeratedConsts = append(enumeratedConsts, c)
 			}
 		}
 	})
 
-	if opts.requireIota {
-		cs = slices.DeleteFunc(cs, func(c *types.Const) bool {
-			return !constExprUsesIota(pass, constValues[c], constValues)
-		})
-	}
-
-	if opts.rejectBitwise {
-		cs = slices.DeleteFunc(cs, func(c *types.Const) bool {
-			return constExprUsesOp(pass, bitwiseOps, constValues[c], constValues)
-		})
+	if opts.requireIota || opts.rejectBitwise {
+		localFacts := make(map[*types.Const]*constantValueFact)
+		for c, expr := range valueExprs {
+			fact := &constantValueFact{
+				Version: 1,
+				Bitwise: constantExpressionUsesBitwise(pass, expr, valueExprs),
+				Iota:    constantExpressionUsesIota(pass, expr, valueExprs),
+			}
+			localFacts[c] = fact
+			pass.ExportObjectFact(c, fact)
+		}
+		if opts.requireIota {
+			enumeratedConsts = slices.DeleteFunc(enumeratedConsts, func(c *types.Const) bool { return !localFacts[c].Iota })
+		}
+		if opts.rejectBitwise {
+			enumeratedConsts = slices.DeleteFunc(enumeratedConsts, func(c *types.Const) bool { return localFacts[c].Bitwise })
+		}
 	}
 
 	// Note that the logic in this function implies that each
@@ -166,7 +174,7 @@ func find(pass *analysis.Pass, opts *options) {
 	// package comment.
 	//
 	m := make(map[*types.Named][]*types.Const)
-	for _, c := range cs {
+	for _, c := range enumeratedConsts {
 		t := c.Type().(*types.Named)
 		m[t] = append(m[t], c)
 	}
@@ -265,64 +273,63 @@ func isBlankIdentifier(obj types.Object) bool {
 
 var universeIota = types.Universe.Lookup("iota")
 
-func constExprUsesIota(pass *analysis.Pass, expr ast.Expr, exprs map[*types.Const]ast.Expr) bool {
+func constantExpressionUsesIota(pass *analysis.Pass, expr ast.Expr, exprs map[*types.Const]ast.Expr) bool {
 	checkIdentifier := func(obj types.Object) bool {
 		if obj.Pkg() == pass.Pkg {
 			c, ok := obj.(*types.Const)
 			if !ok {
 				return false
 			}
-			e, ok := exprs[c]
-			if !ok {
-				return false
-			}
-			return constExprUsesIota(pass, e, exprs)
+			return constantExpressionUsesIota(pass, exprs[c], exprs)
 		}
-		f := new(isEnumeratedFact)
-		return pass.ImportObjectFact(obj, f) && f.Kind == "constant"
+		f := new(constantValueFact)
+		return pass.ImportObjectFact(obj, f) && f.Iota
 	}
 
 	for n := range ast.Preorder(expr) {
 		switch n := n.(type) {
 		case *ast.Ident:
-			if obj := pass.TypesInfo.Uses[n]; obj != nil && (obj == universeIota || checkIdentifier(obj)) {
-				return true
+			if obj := pass.TypesInfo.Uses[n]; obj != nil {
+				if obj == universeIota {
+					return true
+				}
+				if checkIdentifier(obj) {
+					return true
+				}
 			}
 		}
 	}
 	return false
 }
 
-func constExprUsesOp(pass *analysis.Pass, ops map[token.Token]struct{}, expr ast.Expr, exprs map[*types.Const]ast.Expr) bool {
+func constantExpressionUsesBitwise(pass *analysis.Pass, expr ast.Expr, exprs map[*types.Const]ast.Expr) bool {
 	checkIdentifier := func(obj types.Object) bool {
 		if obj.Pkg() == pass.Pkg {
 			c, ok := obj.(*types.Const)
 			if !ok {
 				return false
 			}
-			e, ok := exprs[c]
-			if !ok {
-				return false
-			}
-			return constExprUsesOp(pass, ops, e, exprs)
+			return constantExpressionUsesBitwise(pass, exprs[c], exprs)
 		}
-		f := new(isEnumeratedFact)
-		return pass.ImportObjectFact(obj, f) && f.Kind == "constant"
+		f := new(constantValueFact)
+		return pass.ImportObjectFact(obj, f) && f.Bitwise
 	}
 
 	for n := range ast.Preorder(expr) {
 		switch n := n.(type) {
 		case *ast.BinaryExpr:
-			if _, ok := ops[n.Op]; ok {
+			if _, ok := bitwiseOps[n.Op]; ok {
 				return true
 			}
 		case *ast.UnaryExpr:
-			if _, ok := ops[n.Op]; ok {
+			if _, ok := bitwiseOps[n.Op]; ok {
 				return true
 			}
 		case *ast.Ident:
-			if obj := pass.TypesInfo.Uses[n]; obj != nil && checkIdentifier(obj) {
-				return true
+			if obj := pass.TypesInfo.Uses[n]; obj != nil {
+				if checkIdentifier(obj) {
+					return true
+				}
 			}
 		}
 	}
@@ -347,6 +354,7 @@ func assert(x bool) {
 }
 
 var _ analysis.Fact = (*isEnumeratedFact)(nil)
+var _ analysis.Fact = (*constantValueFact)(nil)
 
 type isEnumeratedFact struct {
 	Version int
@@ -355,6 +363,24 @@ type isEnumeratedFact struct {
 
 func (*isEnumeratedFact) AFact()           {}
 func (f *isEnumeratedFact) String() string { return "enumerated" }
+
+type constantValueFact struct {
+	Version int
+	Bitwise bool
+	Iota    bool
+}
+
+func (*constantValueFact) AFact() {}
+func (f *constantValueFact) String() string {
+	buf := []byte("constantvalue:--")
+	if f.Bitwise {
+		buf[len(buf)-2] = 'b'
+	}
+	if f.Iota {
+		buf[len(buf)-1] = 'i'
+	}
+	return string(buf)
+}
 
 // The following fact types are emitted only in tests.
 

@@ -6,8 +6,8 @@ For more information about specifying packages, see 'go help packages'.
 The flags are:
 
      -B      Disregard an enumerated constant if its value expression
-             uses bitwise operators (& | ^ &^ << >>) or contains identifiers
-             denoting constants that do so.
+             uses bitwise operators (& | ^ &^ << >>) or (recursively) contains
+             identifiers denoting constants that do so.
 
      -casenil
              Type switches must include a nil case to be exhaustive.
@@ -41,8 +41,8 @@ The flags are:
      -g      Analyze switch statements in generated files.
 
      -i      Consider an enumerated constant only if its value expression
-             uses the predeclared identifier iota or contains identifiers
-             denoting constants that do so.
+             uses the predeclared identifier iota or (recursively) contains
+             identifiers denoting constants that do so.
 
      -p      Consider enumerated types and enumerated constants that are
              declared at top level only.
