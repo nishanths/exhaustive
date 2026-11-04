@@ -5,13 +5,13 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"iter"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
-	"golang.org/x/tools/go/analysis/passes/inspect"
-	"golang.org/x/tools/go/ast/inspector"
 )
 
 // Controls whether additional facts are exported;
@@ -22,7 +22,6 @@ var Analyzer = &analysis.Analyzer{
 	Name:       "enumerated",
 	Doc:        "find declarations of enumerated types and enumerated constants",
 	Run:        run,
-	Requires:   []*analysis.Analyzer{inspect.Analyzer},
 	ResultType: reflect.TypeFor[Result](),
 	FactTypes:  []analysis.Fact{new(isEnumeratedFact), new(constantValueFact)},
 }
@@ -86,67 +85,17 @@ var bitwiseOps = map[token.Token]struct{}{
 }
 
 func find(pass *analysis.Pass, opts *options) {
-	in := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector)
+	var (
+		valueExprs       = make(map[*types.Const]ast.Expr)
+		enumeratedConsts []*types.Const
+	)
 
-	if testingExtraFacts {
-		in.Preorder([]ast.Node{(*ast.GenDecl)(nil)}, func(n ast.Node) {
-			genDecl := n.(*ast.GenDecl)
-			if genDecl.Tok != token.TYPE {
-				return
-			}
-			for _, spec := range genDecl.Specs {
-				obj := pass.TypesInfo.Defs[spec.(*ast.TypeSpec).Name]
-				_, ok := permittedEnumeratedType(obj.Type())
-				if !ok {
-					continue
-				}
-				if opts.requirePkgLevel && !isPkgLevel(obj) {
-					continue
-				}
-				pass.ExportObjectFact(obj, &permittedTypeFact{})
-			}
-		})
+	for _, file := range pass.Files {
+		findTypes(pass, file, opts)
+		v, e := findConsts(pass, file, opts)
+		maps.Copy(valueExprs, v)
+		enumeratedConsts = append(enumeratedConsts, e...)
 	}
-
-	valueExprs := make(map[*types.Const]ast.Expr) // value expressions for all declared constants
-	var enumeratedConsts []*types.Const
-
-	in.Preorder([]ast.Node{(*ast.GenDecl)(nil)}, func(n ast.Node) {
-		decl := n.(*ast.GenDecl)
-		if decl.Tok != token.CONST {
-			return
-		}
-
-		var last []ast.Expr
-		for _, spec := range decl.Specs {
-			spec := spec.(*ast.ValueSpec)
-
-			// Go spec: "an empty list is equivalent to
-			// the textual substitution of the first
-			// preceding non-empty expression list ...".
-			var values []ast.Expr
-			if spec.Values == nil {
-				values = last // implicit repetition
-			} else {
-				values, last = spec.Values, spec.Values
-			}
-			assert(len(spec.Names) == len(values))
-
-			for i := 0; i < len(spec.Names); i++ {
-				obj := pass.TypesInfo.Defs[spec.Names[i]]
-				valueExprs[obj.(*types.Const)] = values[i]
-
-				c, ok := permittedEnumeratedConstant(obj)
-				if !ok {
-					continue
-				}
-				if opts.requirePkgLevel && !isPkgLevel(c) {
-					continue
-				}
-				enumeratedConsts = append(enumeratedConsts, c)
-			}
-		}
-	})
 
 	if opts.requireIota || opts.rejectBitwise {
 		localFacts := make(map[*types.Const]*constantValueFact)
@@ -194,6 +143,67 @@ func find(pass *analysis.Pass, opts *options) {
 			}
 		}
 	}
+}
+
+func findTypes(pass *analysis.Pass, file *ast.File, opts *options) {
+	if !testingExtraFacts {
+		return
+	}
+
+	for decl := range genDecls(file, opts) {
+		if decl.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range decl.Specs {
+			obj := pass.TypesInfo.Defs[spec.(*ast.TypeSpec).Name]
+			_, ok := permittedEnumeratedType(obj.Type())
+			if !ok {
+				continue
+			}
+			pass.ExportObjectFact(obj, &permittedTypeFact{})
+		}
+	}
+}
+
+func findConsts(pass *analysis.Pass, file *ast.File, opts *options) (map[*types.Const]ast.Expr, []*types.Const) {
+	var (
+		resultValues = make(map[*types.Const]ast.Expr)
+		resultConsts []*types.Const
+	)
+
+	for decl := range genDecls(file, opts) {
+		if decl.Tok != token.CONST {
+			continue
+		}
+		var last []ast.Expr
+		for _, spec := range decl.Specs {
+			spec := spec.(*ast.ValueSpec)
+
+			// Go spec: "an empty list is equivalent to
+			// the textual substitution of the first
+			// preceding non-empty expression list ...".
+			var values []ast.Expr
+			if spec.Values == nil {
+				values = last // implicit repetition
+			} else {
+				values, last = spec.Values, spec.Values
+			}
+			assert(len(spec.Names) == len(values))
+
+			for i := 0; i < len(spec.Names); i++ {
+				obj := pass.TypesInfo.Defs[spec.Names[i]]
+				resultValues[obj.(*types.Const)] = values[i]
+
+				c, ok := permittedEnumeratedConstant(obj)
+				if !ok {
+					continue
+				}
+				resultConsts = append(resultConsts, c)
+			}
+		}
+	}
+
+	return resultValues, resultConsts
 }
 
 func permittedEnumeratedType(t types.Type) (*types.Named, bool) {
@@ -260,15 +270,39 @@ func permittedEnumeratedConstant(obj types.Object) (*types.Const, bool) {
 	return c, true
 }
 
-func isPkgLevel(obj types.Object) bool {
-	return obj.Pkg() != nil && obj.Pkg().Scope().Lookup(obj.Name()) == obj
-}
-
 func isBlankIdentifier(obj types.Object) bool {
 	// Note: go/types/decl.go performs a direct comparison
 	// like this. It appears that this is the canonical way
 	// to check for the blank identifier.
 	return obj.Name() == "_"
+}
+
+func genDecls(file *ast.File, opts *options) iter.Seq[*ast.GenDecl] {
+	if opts.requirePkgLevel {
+		return func(yield func(*ast.GenDecl) bool) {
+			for _, d := range file.Decls {
+				genDecl, ok := d.(*ast.GenDecl)
+				if !ok {
+					continue
+				}
+				if !yield(genDecl) {
+					break
+				}
+			}
+		}
+	} else {
+		return func(yield func(*ast.GenDecl) bool) {
+			for n := range ast.Preorder(file) {
+				genDecl, ok := n.(*ast.GenDecl)
+				if !ok {
+					continue
+				}
+				if !yield(genDecl) {
+					break
+				}
+			}
+		}
+	}
 }
 
 var universeIota = types.Universe.Lookup("iota")
