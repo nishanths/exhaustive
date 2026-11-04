@@ -39,7 +39,7 @@ func init() {
 	Analyzer.Flags.BoolVar(&fDefaultEx, "d", fDefaultEx, "default case in a switch statement satisifies all missing cases")
 	Analyzer.Flags.BoolVar(&fRequireDefaultCase, "defrequire", fRequireDefaultCase, "check that analyzed expression switches always include a default case")
 	Analyzer.Flags.BoolVar(&fCheckEnforceOnly, "e", fCheckEnforceOnly, "analyze a switch statement only if it has an '//exhaustive:enforce' comment directive")
-	Analyzer.Flags.BoolVar(&fCheckGenerated, "g", fCheckGenerated, "additionally analyze generated files")
+	Analyzer.Flags.BoolVar(&fCheckGenerated, "g", fCheckGenerated, "analyze switch statements in generated files")
 	Analyzer.Flags.Var(&fExcludeType, "typeignore", "do not analyze a switch statement if the switch expression type name is matched by `regexp`")
 	Analyzer.Flags.Var(&fIncludeType, "typeonly", "analyze a switch statement only if the switch expression type name is matched by `regexp`")
 }

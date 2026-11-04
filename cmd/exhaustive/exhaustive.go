@@ -1,70 +1,65 @@
-// The exhaustive command runs the [exhaustive] static analysis on the specified
+// The exhaustive command runs the exhaustive static analysis on the specified
 // packages and reports diagnostics.
 //
-// The synopsis of the command is:
+// Usage:
 //
-//	exhaustive [-B] [-casenil] [-d] [-defrequire] [-e] [-g] [-i] [-p]
-//	           [-check string] [-constignore regexp] [-typeignore regexp]
-//	           [-typeonly regexp] [packages]
-//	exhaustive -h | -help
+//	exhaustive [flags] [packages]
 //
-// For a description of the flags, see file 'description.txt' in
-// the package or see 'exhaustive -h'.
 // For more information about specifying packages, see 'go help packages'.
+// For more information about flags, run 'exhaustive -h'.
+// The flags are described in greater detail in the documentation for package
+// enumerated and package exhaustive.
 //
-// The exhaustive command exits with one of the following values:
+//	https://pkg.go.dev/github.com/nishanths/exhaustive/passes/enumerated
+//	https://pkg.go.dev/github.com/nishanths/exhaustive/passes/exhaustive
 //
-//	0    Ran successfully, no diagnostics were reported.
-//	1    An error occurred.
-//	3    Ran successfully, diagnostics were reported.
+// The exhaustive command is built atop packages [singlechecker]
+// and [unitchecker].
 //
-// [exhaustive]: https://pkg.go.dev/github.com/nishanths/exhaustive/passes/exhaustive
+// The exhaustive command can be used with the -vettool flag of 'go vet'.
+// See 'go help vet' for more information.
+//
+//	go install github.com/nishanths/exhaustive/cmd/exhaustive@latest
+//	go vet -vettool=$(which exhaustive)
+//
+// The exhaustive command exits with one of the following values.
+// The exact behavior depends on the internals of package singlechecker.
+//
+//	0    All specified packages were successfully analyzed and
+//	     no diagnostics were reported.
+//	2    An error occurred parsing flags.
+//	3    All specified packages were successfully analyzed and at least
+//	     one diagnostic was reported.
+//	1    Some other error occurred (e.g. error loading or analyzing
+//	     a package).
+//
+// [singlechecker]: https://golang.org/x/tools/go/analysis/singlechecker
+// [unitchecker]: https://golang.org/x/tools/go/analysis/unitchecker
 package main
 
 import (
-	_ "embed"
-	"log"
-	"os"
+	"flag"
 
-	"github.com/nishanths/exhaustive/internal/driver"
 	"github.com/nishanths/exhaustive/passes/enumerated"
 	"github.com/nishanths/exhaustive/passes/exhaustive"
 
-	"golang.org/x/tools/go/analysis"
-	"golang.org/x/tools/go/packages"
+	"golang.org/x/tools/go/analysis/singlechecker"
 )
 
-const progname = "exhaustive"
-
-//go:embed synopsis.txt
-var synopsis string
-
-//go:embed description.txt
-var description []byte
-
-var flagAnalyzers = []*analysis.Analyzer{
-	enumerated.Analyzer,
-	exhaustive.Analyzer,
+func addFlags(dst *flag.FlagSet, src *flag.FlagSet) {
+	src.VisitAll(func(f *flag.Flag) {
+		if dst.Lookup(f.Name) != nil {
+			panic("internal error: conflicting flag -" + f.Name)
+		}
+		dst.Var(f.Value, f.Name, f.Usage)
+	})
 }
 
 func main() {
-	log.SetFlags(0)
-	log.SetPrefix(progname + ": ")
-
-	fs := driver.ParseFlags(progname, synopsis, description, flagAnalyzers...)
-	if err := editRequires(); err != nil {
-		log.Fatal(err)
-	}
-	exitStatus := driver.Run(fs.Args(), packages.LoadAllSyntax, exhaustive.Analyzer)
-	os.Exit(exitStatus)
-}
-
-func editRequires() error {
-	check := exhaustive.Analyzer.Flags.Lookup("check").Value.String()
-	r, err := exhaustive.Requires(check)
-	if err != nil {
-		return err
-	}
-	exhaustive.Analyzer.Requires = r
-	return nil
+	// Add the flags defined in the enumerated analyzer's
+	// flag set to the exhaustive analyzer's flag set;
+	// singlechecker will see these additional flags and make
+	// them available to the user.
+	addFlags(&exhaustive.Analyzer.Flags, &enumerated.Analyzer.Flags)
+	singlechecker.Main(exhaustive.Analyzer)
 }

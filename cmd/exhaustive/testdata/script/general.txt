@@ -55,7 +55,7 @@ stderr -count=1 '^-: no required module provides package example\.net;.+$'
 
 mkdir empty
 ! exhaustive ./empty/...
-stderr -count=1 'exhaustive: no packages matched$'
+stderr -count=1 'exhaustive: \./empty/\.\.\. matched no packages$'
 
 # note: parts of the txtar contents below were copied from
 # passes/enumerated/testdata/*/depchain.

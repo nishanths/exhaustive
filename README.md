@@ -34,19 +34,23 @@ The command can be installed using 'go install'.
 
 	go install github.com/nishanths/exhaustive/cmd/exhaustive@latest
 
-The synopsis of the command is:
+Usage:
 
-```
-exhaustive [-B] [-casenil] [-d] [-defrequire] [-e] [-g] [-i] [-p]
-           [-check string] [-constignore regexp] [-typeignore regexp]
-           [-typeonly regexp] [packages]
-exhaustive -h | -help
-```
+	exhaustive [flags] [packages]
+
+For more information about specifying packages, see 'go help packages'.
+For more information about flags, run 'exhaustive -h'.
+The flags are described in greater detail in the documentation for package
+enumerated and package exhaustive.
+
+The exhaustive command can be used with the -vettool flag of 'go vet'.
+See 'go help vet' for more information.
+
+	go install github.com/nishanths/exhaustive/cmd/exhaustive@latest
+	go vet -vettool=$(which exhaustive)
 
 The packages in the module can also be imported and used from external analysis
-driver programs. See <https://golang.org/x/tools/go/analysis> for details. The
-analysis driver program may want to make available to users the flag sets of
-both the enumerated analyzer and the exhaustive analyzer.
+driver programs. See <https://golang.org/x/tools/go/analysis> for details.
 
 # Examples
 
