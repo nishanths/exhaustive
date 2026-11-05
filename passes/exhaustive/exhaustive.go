@@ -21,14 +21,6 @@ import (
 // must be set in tests only.
 var testingDiagnosticShort = false
 
-// Analyzer implements the exhaustive static analysis.
-//
-// The set of analyzers specified in the Requires field may not
-// all be actually required.
-// The set of analyzers that are actually required depends on the
-// runtime value of the -check flag.
-// Programs that want to be efficient should edit the Requires
-// field before the analysis begins. See also: func [Requires].
 var Analyzer = &analysis.Analyzer{
 	Name: "exhaustive",
 	Doc:  "check that expression switches and type switches are exhaustive",
@@ -38,39 +30,6 @@ var Analyzer = &analysis.Analyzer{
 		enumerated.Analyzer, // required if -check argument specifies either 'switch' or 'mapliteral'
 		finder.Analyzer,     // required if -check argument specifies 'typeswitch'
 	},
-}
-
-// Requires returns the set of analyzers required by [Analyzer]
-// for a given value of the -check flag.
-// The result is a subset of Analyzer.Requires.
-func Requires(checkflag string) ([]*analysis.Analyzer, error) {
-	require := map[*analysis.Analyzer]bool{
-		inspect.Analyzer:    true,
-		enumerated.Analyzer: false,
-		finder.Analyzer:     false,
-	}
-
-	var f syntaxElementsFlag
-	if err := f.Set(checkflag); err != nil {
-		return nil, fmt.Errorf("invalid value for checkflag: %s", err)
-	}
-
-	for _, elem := range f.elements {
-		switch elem {
-		case exprswitch, mapliteral:
-			require[enumerated.Analyzer] = true
-		case typeswitch:
-			require[finder.Analyzer] = true
-		}
-	}
-
-	var res []*analysis.Analyzer // order should not matter
-	for k, v := range require {
-		if v {
-			res = append(res, k)
-		}
-	}
-	return res, nil
 }
 
 func init() {
