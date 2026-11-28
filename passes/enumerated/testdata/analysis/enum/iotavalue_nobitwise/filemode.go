@@ -1,3 +1,6 @@
+// Based on code from the standard Go library.
+// See LICENSE file for details.
+
 package iotavalue_nobitwise
 
 type FileMode uint32 // want FileMode:"^permittedtype$"

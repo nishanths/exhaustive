@@ -72,7 +72,8 @@ type (
 )
 
 const (
-	// (adopted from the Go spec document.)
+	// Based on code from the Go spec document.
+	// See LICENSE file for details.
 	bit0, mask0 t1 = 1 << iota, 1<<iota - 1 // want bit0:"^enumerated$" bit0:"^elementof:t1$" mask0:"^enumerated$" mask0:"^elementof:t1$"
 	bit1, mask1                             // want bit1:"^enumerated$" bit1:"^elementof:t1$" mask1:"^enumerated$" mask1:"^elementof:t1$"
 	_, _                                    // not permitted: blank identifier

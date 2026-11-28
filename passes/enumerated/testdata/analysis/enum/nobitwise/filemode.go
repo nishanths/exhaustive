@@ -1,3 +1,6 @@
+// Based on code from the standard Go library.
+// See LICENSE file for details.
+
 package nobitwise
 
 type FileMode uint32 // want FileMode:"^permittedtype$" FileMode:"^enumerated$" FileMode:"^elements:ModePerm = 511$"

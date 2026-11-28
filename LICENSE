@@ -26,10 +26,23 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 # Go
 
-Parts of the testdata content originated from code in the Go spec
-and the standard Go library. The comment testing logic is partly
-based on code from package go/ast file commentmap_test.go in the
-standard Go library.
+Parts of the testdata content in the following files originated
+from code in the Go spec.
+
+    passes/enumerated/testdata/analysis/enum/typ/file.go
+
+Parts of the testdata content in the following files originated
+from code in the standard Go library.
+
+    passes/enumerated/testdata/analysis/enum/iotavalue/filemode.go
+    passes/enumerated/testdata/analysis/enum/iotavalue_nobitwise/filemode.go
+    passes/enumerated/testdata/analysis/enum/nobitwise/filemode.go
+    passes/enumerated/testdata/analysis/enum/typ/filemode.go
+
+The comment testing logic in the following files is partly based on
+code from package go/ast file commentmap_test.go in the standard Go library.
+
+    passes/exhaustive/comment_test.go
 
 Copyright 2009 The Go Authors.
 
