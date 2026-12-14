@@ -31,7 +31,7 @@ func TestScript(t *testing.T) {
 	cmds := scripttest.DefaultCmds()
 	cmds["exhaustive"] = script.Program(cmdPathAbs, func(cmd *exec.Cmd) error { return cmd.Process.Signal(os.Interrupt) }, 100*time.Millisecond)
 
-	env := os.Environ()
+	env := append(os.Environ(), "EXHAUSTIVE_VETTOOL="+cmdPathAbs)
 	engine := &script.Engine{
 		Conds: scripttest.DefaultConds(),
 		Cmds:  cmds,

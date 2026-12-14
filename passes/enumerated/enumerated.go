@@ -3,10 +3,12 @@ package enumerated
 import (
 	"fmt"
 	"go/ast"
+	goconstant "go/constant"
 	"go/token"
 	"go/types"
 	"iter"
 	"maps"
+	"math/big"
 	"reflect"
 	"slices"
 	"strings"
@@ -44,6 +46,8 @@ func resetFlags() {
 	fPkgLevel = false
 }
 
+// Result describes the members of each enumerated type. Members missing from
+// transitive export data are represented by constants reconstructed from facts.
 type Result map[*types.Named][]*types.Const
 
 func run(pass *analysis.Pass) (any, error) {
@@ -53,20 +57,49 @@ func run(pass *analysis.Pass) (any, error) {
 		rejectBitwise:   fNoBitwise,
 	})
 
-	m := make(map[*types.Named][]*types.Const)
+	m := make(Result)
 	for _, f := range pass.AllObjectFacts() {
-		switch ff := f.Fact.(type) {
-		case *isEnumeratedFact:
-			switch ff.Kind {
-			case "constant":
-				c := f.Object.(*types.Const)
-				t := c.Type().(*types.Named)
-				m[t] = append(m[t], c)
+		fact, ok := f.Fact.(*isEnumeratedFact)
+		if !ok {
+			continue
+		}
+		switch obj := f.Object.(type) {
+		case *types.Const:
+			if obj.Pkg() == pass.Pkg {
+				t := obj.Type().(*types.Named)
+				m[t] = append(m[t], obj)
+			}
+		case *types.TypeName:
+			if obj.Pkg() != pass.Pkg {
+				t := obj.Type().(*types.Named)
+				if cs := importedMembers(t, fact.Members); len(cs) > 0 {
+					m[t] = cs
+				}
 			}
 		}
 	}
+	return m, nil
+}
 
-	return Result(m), nil
+func importedMembers(t *types.Named, members []constant) []*types.Const {
+	pkg := t.Obj().Pkg()
+	var cs []*types.Const
+	for _, member := range members {
+		if c, ok := pkg.Scope().Lookup(member.Name).(*types.Const); ok {
+			cs = append(cs, c)
+		} else if ast.IsExported(member.Name) {
+			// Vet can re-export the type's fact without its constants or
+			// their declarations. Use fact order consistently in that case.
+			cs = nil
+			for i, member := range members {
+				if ast.IsExported(member.Name) {
+					cs = append(cs, types.NewConst(token.Pos(i+1), pkg, member.Name, t, member.value(t)))
+				}
+			}
+			break
+		}
+	}
+	return cs
 }
 
 type options struct {
@@ -129,9 +162,9 @@ func find(pass *analysis.Pass, opts *options) {
 	}
 
 	for t, cs := range m {
-		pass.ExportObjectFact(t.Obj(), &isEnumeratedFact{1, "type"})
+		pass.ExportObjectFact(t.Obj(), &isEnumeratedFact{Version: 1, Members: slicemap(cs, toConstant)})
 		for _, c := range cs {
-			pass.ExportObjectFact(c, &isEnumeratedFact{1, "constant"})
+			pass.ExportObjectFact(c, &isEnumeratedFact{Version: 1})
 		}
 	}
 
@@ -392,7 +425,7 @@ var _ analysis.Fact = (*constantValueFact)(nil)
 
 type isEnumeratedFact struct {
 	Version int
-	Kind    string // one of: "type", "constant"
+	Members []constant
 }
 
 func (*isEnumeratedFact) AFact()           {}
@@ -416,17 +449,6 @@ func (f *constantValueFact) String() string {
 	return string(buf)
 }
 
-// The following fact types are emitted only in tests.
-
-var _ analysis.Fact = (*enumeratedTypeFact)(nil)
-var _ analysis.Fact = (*permittedTypeFact)(nil)
-var _ analysis.Fact = (*enumeratedConstantFact)(nil)
-
-type enumeratedTypeFact struct {
-	// The enumerated constants of this type.
-	Elements []constant
-}
-
 type constant struct {
 	Name  string
 	Value string
@@ -437,6 +459,49 @@ func toConstant(c *types.Const) constant {
 		Name:  c.Name(),
 		Value: c.Val().ExactString(),
 	}
+}
+
+func (c constant) value(t *types.Named) goconstant.Value {
+	info := t.Underlying().(*types.Basic).Info()
+	switch {
+	case info&types.IsString != 0:
+		return goconstant.MakeFromLiteral(c.Value, token.STRING, 0)
+	case info&types.IsComplex != 0:
+		real, imag, _ := strings.Cut(strings.TrimPrefix(c.Value, "("), " + ")
+		return goconstant.BinaryOp(numberValue(real), token.ADD,
+			goconstant.MakeImag(numberValue(strings.TrimSuffix(imag, "i)"))))
+	case info&types.IsFloat != 0:
+		return goconstant.ToFloat(numberValue(c.Value))
+	default:
+		return goconstant.MakeFromLiteral(c.Value, token.INT, 0)
+	}
+}
+
+// ExactString uses a fraction for rational values and a hexadecimal
+// floating-point literal for other non-integral real values.
+func numberValue(value string) goconstant.Value {
+	if num, den, ok := strings.Cut(value, "/"); ok {
+		return goconstant.BinaryOp(goconstant.MakeFromLiteral(num, token.INT, 0), token.QUO,
+			goconstant.MakeFromLiteral(den, token.INT, 0))
+	}
+	if strings.HasPrefix(strings.TrimPrefix(value, "-"), "0x") {
+		// Keep the hexadecimal form even if the value also fits in a rational.
+		if f, ok := new(big.Float).SetPrec(4 * uint(len(value))).SetString(value); ok {
+			return goconstant.Make(f)
+		}
+	}
+	return goconstant.MakeFromLiteral(value, token.FLOAT, 0)
+}
+
+// The following fact types are emitted only in tests.
+
+var _ analysis.Fact = (*enumeratedTypeFact)(nil)
+var _ analysis.Fact = (*permittedTypeFact)(nil)
+var _ analysis.Fact = (*enumeratedConstantFact)(nil)
+
+type enumeratedTypeFact struct {
+	// The enumerated constants of this type.
+	Elements []constant
 }
 
 func (*enumeratedTypeFact) AFact() {}
