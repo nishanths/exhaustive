@@ -1031,7 +1031,15 @@ func canAccessTypeName(currpkg *types.Package, obj *types.TypeName) bool {
 }
 
 func isPkgLevel(obj types.Object) bool {
-	return obj.Pkg() != nil && obj.Pkg().Scope().Lookup(obj.Name()) == obj
+	if obj.Pkg() == nil {
+		return false
+	}
+	// The enumerated pass can reconstruct a package-level constant from
+	// facts when its original declaration is absent from export data.
+	if c, ok := obj.(*types.Const); ok && c.Parent() == nil {
+		return true
+	}
+	return obj.Pkg().Scope().Lookup(obj.Name()) == obj
 }
 
 func formatExpr(e ast.Expr) string {

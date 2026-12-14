@@ -1,0 +1,103 @@
+# A package importing a re-exported enum needs its full set of cases.
+env GOPROXY=off
+! exec go vet -vettool=$EXHAUSTIVE_VETTOOL ./incomplete
+stderr -count=4 'missing cases in expression switch:'
+stderr 'missing cases in expression switch: leaf\.Last\|leaf\.Same, leaf\.Another$'
+stderr 'missing cases in expression switch: leaf\.Largest$'
+stderr 'missing cases in expression switch: leaf\.Smallest$'
+stderr 'missing cases in expression switch: leaf\.Escaped$'
+
+# Cases written as literals satisfy the original exact values.
+exec go vet -vettool=$EXHAUSTIVE_VETTOOL ./complete
+stdout ^$
+stderr ^$
+
+# Constignore applies to members of the original package.
+exec go vet -vettool=$EXHAUSTIVE_VETTOOL -constignore='^example\.com/leaf\.' ./incomplete
+stdout ^$
+stderr ^$
+
+-- go.mod --
+module example.com
+go 1.26.0
+
+-- leaf/leaf.go --
+package leaf
+
+type Kind complex128
+
+const (
+	First   Kind = 1i
+	Last    Kind = 0.125 - 2i
+	Same    Kind = Last
+	Another Kind = -0.5 + 2i
+	hidden  Kind = 3i
+)
+
+type Number uint64
+
+const Largest Number = 1<<64 - 1
+
+type Float float64
+
+const Smallest Float = 0x1p-1074
+
+type Text string
+
+const Escaped Text = "quote:\"\n"
+
+-- relay/relay.go --
+package relay
+
+import "example.com/leaf"
+
+type Kind = leaf.Kind
+type Number = leaf.Number
+type Float = leaf.Float
+type Text = leaf.Text
+
+const First = leaf.First
+const Elsewhere Kind = 9i
+
+-- incomplete/incomplete.go --
+package incomplete
+
+import "example.com/relay"
+
+func check(kind relay.Kind) {
+	switch kind {
+	case relay.First:
+	}
+}
+
+func checkOther(number relay.Number, float relay.Float, text relay.Text) {
+	switch number {
+	}
+	switch float {
+	}
+	switch text {
+	}
+}
+
+-- complete/complete.go --
+package complete
+
+import "example.com/relay"
+
+func check(kind relay.Kind) {
+	switch kind {
+	case relay.First, 0.125 - 2i, -0.5 + 2i:
+	}
+}
+
+func checkOther(number relay.Number, float relay.Float, text relay.Text) {
+	switch number {
+	case 1<<64 - 1:
+	}
+	switch float {
+	case 0x1p-1074:
+	}
+	switch text {
+	case "quote:\"\n":
+	}
+}
