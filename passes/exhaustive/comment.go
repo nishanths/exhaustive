@@ -52,17 +52,23 @@ loop:
 // The node must be from a syntactically correct and full Go source file.
 // The input comment groups must be in lexical order.
 func nodeComments(c inspector.Cursor, fset *token.FileSet, groups []*ast.CommentGroup) []*ast.CommentGroup {
+	// Adjusted line numbers can go backwards after a //line directive.
+	// Use physical lines to keep the searches in lexical order.
+	physicalLine := func(pos token.Pos) int {
+		return fset.PositionFor(pos, false).Line
+	}
+
 	// The comment group must start after the line of the
 	// previous node.
 	var afterLine int
 	if v, ok := c.PrevSibling(); ok {
-		afterLine = fset.Position(v.Node().End()).Line
+		afterLine = physicalLine(v.Node().End())
 	} else {
-		afterLine = fset.Position(c.Parent().Node().Pos()).Line
+		afterLine = physicalLine(c.Parent().Node().Pos())
 	}
 
 	idx := sort.Search(len(groups), func(i int) bool {
-		return fset.Position(groups[i].Pos()).Line > afterLine
+		return physicalLine(groups[i].Pos()) > afterLine
 	})
 	groups = groups[idx:]
 
@@ -77,9 +83,9 @@ func nodeComments(c inspector.Cursor, fset *token.FileSet, groups []*ast.Comment
 	// as the target node.
 	// In other words, there must be no empty lines between
 	// the comment group and the target node.
-	cLine := fset.Position(c.Node().Pos()).Line
+	cLine := physicalLine(c.Node().Pos())
 	idx = sort.Search(len(groups), func(i int) bool {
-		return fset.Position(groups[i].End()).Line >= cLine-1
+		return physicalLine(groups[i].End()) >= cLine-1
 	})
 	groups = groups[idx:]
 
