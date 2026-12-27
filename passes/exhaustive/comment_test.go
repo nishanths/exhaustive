@@ -24,6 +24,10 @@ var testcases = []struct {
 	f        func(inspector.Cursor, *token.FileSet, []*ast.CommentGroup) []*ast.CommentGroup
 	res      map[string]string
 }{
+	{"comment_line_directive.go", (*ast.SwitchStmt)(nil), switchComments, map[string]string{
+		"  5:  2 *ast.SwitchStmt": "first switch\n",
+		"  7:  2 *ast.SwitchStmt": "",
+	}},
 	{"comment1.go", (*ast.SwitchStmt)(nil), switchComments, map[string]string{
 		"  6:  2 *ast.SwitchStmt": "",
 		" 16:  2 *ast.SwitchStmt": "a0\n",
